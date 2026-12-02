@@ -223,13 +223,14 @@ namespace
                 js += "], markers: [";
                 for (const KaryogramDetailMarker& marker : piece.markers)
                 {
-                    js += "[" + jsNumber(marker.positionMbp) + "," + jsString(marker.text) + "," + jsNumber(marker.deletedMbp) + "," + (marker.inserted ? "1" : "0") + "],";
+                    js += "[" + jsNumber(marker.positionMbp) + "," + jsString(marker.text) + "," + jsNumber(marker.deletedMbp) + "," + jsNumber(marker.insertedMbp) + "],";
                 }
 
                 js += "], damages: [";
-                for (const KaryogramDetailDamage& damage : piece.damages)		// [position, DSB, number of SSBs]
+                for (const KaryogramDetailDamage& damage : piece.damages)		// [position, DSB, number of SSBs, number of base damages]
                 {
-                    js += "[" + jsNumber(damage.positionMbp) + "," + (damage.doubleStrandBreak ? "1" : "0") + "," + std::to_string(damage.singleStrandBreaks) + "],";
+                    js += "[" + jsNumber(damage.positionMbp) + "," + (damage.doubleStrandBreak ? "1" : "0") + "," + std::to_string(damage.singleStrandBreaks)
+                        + "," + std::to_string(damage.baseDamages) + "],";
                 }
 
                 js += "] },";
@@ -436,7 +437,8 @@ button, select { font-size: 14px; padding: 4px 10px; cursor: pointer; }
 <div id="viewport"><div id="stage"><div id="frame"><img id="karyogram" alt="Karyogram" draggable="false"><div id="hotspots"></div></div></div></div>
 <div id="popup" hidden role="dialog"><button id="popupClose" title="Close (Esc)">&times;</button><div id="popupBody"></div></div>
 <div id="detail" hidden role="dialog" aria-label="Zoomed homolog"><div id="detailPanel">
-<div id="detailBar"><span id="detailTitle"></span><span id="detailCell"></span><div class="spacer"></div>
+<div id="detailBar"><span id="detailTitle"></span><span id="detailCell"></span>
+<div class="group"><button id="detailPrev" title="Previous homolog (Left arrow)">&larr; Previous</button><button id="detailNext" title="Next homolog (Right arrow)">Next &rarr;</button></div><div class="spacer"></div>
 <div class="group"><button id="detailOut" title="Zoom out (-)">&minus;</button><button id="detailIn" title="Zoom in (+)">+</button><button id="detailWhole" title="Show the whole homolog (0)">Whole homolog</button></div>
 <span id="detailScale"></span>
 <div class="group"><select id="detailFormat" title="File format for the zoomed view download"><option value="png">PNG</option><option value="svg">SVG</option></select><button id="detailDownload" title="Download the zoomed view as shown">Download</button></div>
@@ -722,20 +724,80 @@ const D_STRIP = D_HEAD + 26;                 // Bottom of the white strip that h
 const D_TOP = 44 + D_HEAD, D_BOTTOM = 24;   // Room above the pieces (title and captions) and below them at "whole homolog".
 const D_WIDTH = 56;                         // Drawn width of a piece; the karyogram's details (pinch, dashes) are scaled from its 20 px.
 const D_K = D_WIDTH / 20;
-let dSlot = null, dTop = 0, dMbpPerPx = 1, dDrag = null, dClipId = 0, dColumns = [];
+let dSlot = null, dSlotIndex = -1, dTop = 0, dMbpPerPx = 1, dDrag = null, dClipId = 0, dColumns = [];
 let dLabelShift = 0;                         // Room taken right of each piece by its cytoband strip; indel and inversion labels go after it
 const detailTip = document.getElementById('detailTip');
+
+const INSERT_BLUE = '#1e6edc';                // Inserted bases of an indel, the colour of the indel pointers
+
+// Makes room in a piece for the bases its indels inserted, once per piece: the karyogram drawing has no room for them (indels are taken
+// out before drawing), so every position below an insertion site moves down by the inserted length and the piece grows by it. A segment
+// the site cuts through is split there (its original span split to match), and the inserted stretch becomes a segment of its own,
+// [site, site + inserted], marked by its inserted base count (index 12) so the tooltip can name it. Chevrons, moved-piece arrows,
+// dashed/hidden boundaries and later indel sites follow; an indel's own deleted bases are drawn after its inserted ones. Alters the piece.
+function openInsertions(piece) {
+  if (piece.insertionsOpened) return;
+  piece.insertionsOpened = true;
+  const sites = piece.markers.filter((m) => m[3] > 0).map((m) => [m[0], m[3]]).sort((a, b) => a[0] - b[0]);
+  if (!sites.length) return;
+  const eps = 1e-9;
+  // A position moves down by every insertion above it: strictly above for the end of a stretch (an end at a site stays above the
+  // inserted bases), at or above for a start (a start at a site comes after them).
+  const shiftEnd = (p) => p + sites.reduce((sum, [site, ins]) => sum + (site < p - eps ? ins : 0), 0);
+  const shiftStart = (p) => p + sites.reduce((sum, [site, ins]) => sum + (site <= p + eps ? ins : 0), 0);
+  const segs = [], newIndex = [];
+  piece.segs.forEach((s, k) => {
+    newIndex[k] = segs.length;
+    const cuts = sites.filter(([site]) => site > s[0] + eps && site < s[1] - eps).map(([site]) => site);
+    let from = s[0];
+    for (const cut of [...cuts, s[1]]) {
+      const part = s.slice(), span = s[1] - s[0];
+      // Original span of this part: forward segments read up from originStart, reversed ones down from originEnd.
+      if (s[8] >= 0 && span > 0) {
+        const a = (from - s[0]) / span, b = (cut - s[0]) / span, o = s[9] - s[8];
+        [part[8], part[9]] = s[4] ? [s[9] - b * o, s[9] - a * o] : [s[8] + a * o, s[8] + b * o];
+      }
+      part[0] = shiftStart(from); part[1] = shiftEnd(cut);
+      if (s[6] >= 0) { part[6] = s[6] < from - eps || s[6] > cut + eps ? -1 : shiftStart(Math.max(s[6], from)); part[7] = part[6] < 0 ? -1 : shiftEnd(Math.min(s[7], cut)); }
+      segs.push(part);
+      from = cut;
+    }
+  });
+  // The inserted stretches, in place among the segments.
+  for (const [site, ins] of sites) {
+    const start = shiftEnd(site);
+    const at = segs.findIndex((s) => s[0] >= start - eps);
+    const insert = [start, start + ins, INSERT_BLUE, 0, 0, 0, -1, -1, -1, -1, '', -1, Math.round(ins * 1e6)];
+    const index = at < 0 ? segs.length : at;
+    segs.splice(index, 0, insert);
+    for (let k = 0; k < newIndex.length; k++) if (newIndex[k] >= index) newIndex[k]++;
+  }
+  piece.dashed = piece.dashed.map((k) => newIndex[k]);
+  piece.hidden = piece.hidden.map((k) => newIndex[k]);
+  piece.chevrons = piece.chevrons.map(([a, b]) => [shiftStart(a), shiftEnd(b)]);
+  piece.arrows = piece.arrows.map(([a, b]) => [shiftStart(a), shiftStart(b)]);
+  piece.markers = piece.markers.map((m) => [shiftEnd(m[0]), ...m.slice(1)]);
+  piece.len += sites.reduce((sum, [, ins]) => sum + ins, 0);
+  piece.segs = segs;
+}
 
 // Opens the zoomed view of one homolog slot of the karyogram shown, fitted to the window. Alters the view state and shows the overlay.
 function openDetail(slotIndex) {
   dSlot = karyograms[current].detailSlots[slotIndex];
   if (!dSlot) return;
+  dSlotIndex = slotIndex;
+  // Previous/Next step through the slots in karyogram order (chr 1 homolog 1, chr 1 homolog 2, chr 2 homolog 1, ..., X, Y, then the
+  // pieces drawn after X and Y) and wrap around at either end; greyed out only when the karyogram has a single slot.
+  const single = karyograms[current].detailSlots.length < 2;
+  document.getElementById('detailPrev').disabled = single;
+  document.getElementById('detailNext').disabled = single;
+  dSlot.pieces.forEach(openInsertions);
   closePopup();
   document.getElementById('detailTitle').textContent = TITLE;    // The SDD/SDR file; the cell and homolog are in the title row of the view
   document.getElementById('detailCell').textContent = '';
   const sdd = dSlot.pieces.some((p) => p.damages.length);
   document.getElementById('detailHint').textContent = 'Scroll or pinch to zoom at the cursor · drag to move along the homolog · '
-    + (sdd ? 'point at (or tap) a damage site for its breaks · the ruler gives the position from the p-arm end'
+    + (sdd ? 'point at (or tap) a damage site for its breaks and base damages · the ruler gives the position from the p-arm end'
            : 'point at any stretch of a chromosome for the chromosome it came from and its span · click a blue pointer to zoom to that indel · ecDNA and rings are drawn as circles sized by their length, not to the ruler scale (point at them too) · the ruler gives the position along each piece, from its top end');
   detail.hidden = false;
   rangeStart.value = rangeEnd.value = '';                            // A new homolog starts with an empty region box
@@ -849,7 +911,7 @@ function drawDetailCircle(svg, piece, column) {
 
   const minMbp = len / 360;                                          // A deleted stretch is at least one degree wide, so it stays visible
   for (const s of piece.segs) if (!s[3]) band(s[0], s[1], s[2]);
-  const gaps = piece.segs.filter((s) => s[3]).map((s) => [s[0], s[1]]).concat(piece.markers.filter((m) => m[2] > 0).map((m) => [m[0], m[0] + m[2]]));
+  const gaps = piece.segs.filter((s) => s[3]).map((s) => [s[0], s[1]]).concat(piece.markers.filter((m) => m[2] > 0).map((m) => [m[0] + m[3], m[0] + m[3] + m[2]]));
   for (const [a, b] of gaps) { const c = (a + b) / 2, half = Math.max(b - a, minMbp) / 2; band(c - half, c + half, '#ffffff'); }
   svgElement(body, 'circle', { cx, cy, r: inner, fill: '#ffffff' });
 
@@ -1006,7 +1068,9 @@ function drawDetailCentromeres(svg, cens, cx, rx, h) {
 
 // SDD damage sites of a piece at column x, as on the karyogram: a black line past both edges for a DSB, then a white line for the SSBs that
 // gets longer with their number. On a sister chromatid ({ side, gap }) a white line inside the outer pinch is moved towards the inner side,
-// and shortened only if it is still wider than the chromatid there, so it never sticks out of the outline. Alters the SVG only.
+// and shortened only if it is still wider than the chromatid there, so it never sticks out of the outline. Base damages (zoomed view only)
+// are a row of black dots with a white rim, one per base damage (drawBaseDots()), centred on the chromatid (on its part inside the pinch for
+// a sister), drawn last so a site with breaks too still shows them. Alters the SVG only.
 function drawDetailDamages(svg, piece, x, h, sister) {
   const pinches = sister ? piece.segs.filter((s) => s[6] >= 0).map((s) => ((s[6] + s[7]) / 2 - dTop) / dMbpPerPx) : [];
   const y = (mbp) => (mbp - dTop) / dMbpPerPx;
@@ -1026,7 +1090,41 @@ function drawDetailDamages(svg, piece, x, h, sister) {
     }
     svgElement(svg, 'line', { x1: cx - half, y1: dy, x2: cx + half, y2: dy, stroke: '#fff', 'stroke-width': 2 });
   }
+  for (const [mbp, , , bases] of piece.damages) {
+    const dy = y(mbp);
+    if (!(bases > 0) || dy < -D_BASE_DOT || dy > h + D_BASE_DOT) continue;
+    // Room across the chromatid at this height (inside the outer pinch for a sister), less a small margin on each side.
+    let left = x + D_BASE_MARGIN, right = x + D_WIDTH - D_BASE_MARGIN;
+    if (sister) {
+      const cut = D_SISTER_OUTER * sisterBump(dy, pinches);
+      if (sister.side === 'left') left += cut; else right -= cut;
+    }
+    drawBaseDots(svg, (left + right) / 2, dy, bases, right - left);
+    // More base damages than dots: an asterisk beside the chromatid at the site's height, on its outer side (left of a left sister), past
+    // where a DSB line reaches.
+    if (bases > D_BASE_MAX_DOTS) {
+      const onLeft = sister && sister.side === 'left', reach = 4 * D_K + 4;
+      svgElement(svg, 'text', { x: onLeft ? x - reach : x + D_WIDTH + reach, y: dy + 7, 'text-anchor': onLeft ? 'end' : 'start',
+        'font-size': 18, 'font-weight': 'bold', fill: '#000' }, '*');
+    }
+  }
 }
+
+// Base damages of one site: a centred row of dots, one per base damage, at most D_BASE_MAX_DOTS and as many as fit in width px (a site with
+// more gets an asterisk beside the chromatid, and the tooltip gives the count). Each dot is black with a white rim, D_BASE_DOT px wide at
+// every zoom, so the row only grows sideways. Alters the SVG only.
+function drawBaseDots(svg, cx, cy, bases, width) {
+  const fit = Math.max(1, Math.min(D_BASE_MAX_DOTS, Math.floor((width + D_BASE_GAP) / (D_BASE_DOT + D_BASE_GAP))));
+  const n = Math.min(bases, fit), rowWidth = n * D_BASE_DOT + (n - 1) * D_BASE_GAP;
+  for (let i = 0; i < n; i++) {
+    svgElement(svg, 'circle', { cx: cx - rowWidth / 2 + D_BASE_DOT / 2 + i * (D_BASE_DOT + D_BASE_GAP), cy, r: D_BASE_DOT / 2,
+      fill: '#000', stroke: '#fff', 'stroke-width': 1 });
+  }
+}
+const D_BASE_GAP = 2, D_BASE_MARGIN = 3;       // Space between base damage dots, and kept free at the chromatid's sides, in px
+const D_PANEL_MIN = 880;                       // Narrowest zoomed-view panel, wide enough for its toolbar on one line
+const D_BASE_MAX_DOTS = 5;                     // Most dots one site gets; a site with more base damages also gets an asterisk
+const D_BASE_DOT = 6;                          // Diameter of a base damage dot in the zoomed view, in px
 
 // Draws one piece of the slot at column x: fills, white gaps, boundaries, outline, centromeres, one chevron per inverted stretch,
 // moved-piece arrows and indel pointers, all placed with the current zoom. A sister chromatid ({ side, gap }) gets the sister outline and
@@ -1054,17 +1152,21 @@ function drawDetailPiece(svg, piece, x, h, sister) {
     if (s.gap || !visible(y(s.start), y(s.end))) continue;
     svgElement(body, 'rect', { x: bx, y: clampY(y(s.start)), width: bw, height: Math.max(0.3, clampY(y(s.end)) - clampY(y(s.start))), fill: s.color });
   }
-  // Indels are taken out of the karyogram drawing, so the piece runs through them: their deleted bases are drawn here as white gaps too,
-  // and inserted bases as a blue line across the piece at the site.
-  const gaps = segs.filter((s) => s.gap).map((s) => [s.start, s.end]).concat(piece.markers.filter((m) => m[2] > 0).map((m) => [m[0], m[0] + m[2]]));
+  // Indels are taken out of the karyogram drawing, so the piece runs through them: their deleted bases are drawn here as white gaps too
+  // (after the inserted bases when a site has both), and inserted bases as the blue stretch openInsertions() made room for.
+  const gaps = segs.filter((s) => s.gap).map((s) => [s.start, s.end]).concat(piece.markers.filter((m) => m[2] > 0).map((m) => [m[0] + m[3], m[0] + m[3] + m[2]]));
   for (const [startMbp, endMbp] of gaps) {
     if (!visible(y(startMbp), y(endMbp))) continue;
     let a = clampY(y(startMbp)), b = clampY(y(endMbp));
     if (b - a < 1) { const c = (a + b) / 2; a = c - 0.5; b = c + 0.5; }
     svgElement(body, 'rect', { x: bx, y: a, width: bw, height: b - a, fill: '#ffffff' });
   }
-  for (const [mbp, , , inserted] of piece.markers) {
-    if (inserted && y(mbp) > -2 && y(mbp) < h + 2) svgElement(body, 'line', { x1: x, y1: y(mbp), x2: x + D_WIDTH, y2: y(mbp), stroke: '#1e6edc', 'stroke-width': 2 });
+  // Inserted bases: a blue band over their stretch, at least 2 px tall so a few bases still show when zoomed out.
+  for (const [mbp, , , insertedMbp] of piece.markers) {
+    if (!(insertedMbp > 0) || !visible(y(mbp), y(mbp + insertedMbp))) continue;
+    let a = clampY(y(mbp)), b = clampY(y(mbp + insertedMbp));
+    if (b - a < 2) { const c = (a + b) / 2; a = c - 1; b = c + 1; }
+    svgElement(body, 'rect', { x: bx, y: a, width: bw, height: b - a, fill: INSERT_BLUE });
   }
 
   // One chevron per inverted stretch, stretched over the whole stretch at every zoom: apex at its top centre, arms to its bottom corners.
@@ -1220,7 +1322,7 @@ const D_LEGEND_WIDTH = 240;                 // Width of the symbol legend left o
 // moved segment and ecDNA (as on the karyogram); for SDD chromosome, double-strand break, single-strand break and centromere. Symbols use the open homolog's colour
 // and are drawn as in the zoomed view. Alters the SVG only.
 function legendItems() {
-  return dSlot.pieces.some((p) => p.damages.length) ? ['Chromosome', 'Double-Strand Break', 'Single-Strand Break', 'Centromere']
+  return dSlot.pieces.some((p) => p.damages.length) ? ['Chromosome', 'Double-Strand Break', 'Single-Strand Break', 'Base Damage', 'Centromere']
                                                    : ['Chromosome', 'Centromere', 'Reversed Segment', 'Moved Segment', 'ecDNA'];
 }
 function drawDetailLegend(svg, x, y, row = D_LEGEND_ROW) {
@@ -1256,6 +1358,9 @@ function drawDetailLegend(svg, x, y, row = D_LEGEND_ROW) {
     } else if (name === 'Single-Strand Break') {
       bar(cy - 15, 30);
       svgElement(g, 'line', { x1: cx - 5, y1: cy, x2: cx + 5, y2: cy, stroke: '#fff', 'stroke-width': 2 });
+    } else if (name === 'Base Damage') {
+      bar(cy - 15, 30);
+      drawBaseDots(g, cx, cy, 1, w);                                   // One dot, as for a single base damage
     }
     svgElement(g, 'text', { x: textX, y: cy + 4 }, name);
   });
@@ -1363,7 +1468,7 @@ function detailRender() {
   // The panel is only as wide as its pieces need (at least wide enough for its toolbar, at most the window), so one homolog is not
   // left beside empty space. Wider content scrolls sideways.
   const panel = document.getElementById('detailPanel');
-  panel.style.width = Math.min(window.innerWidth - 40, Math.max(760, x + 24)) + 'px';
+  panel.style.width = Math.min(window.innerWidth - 40, Math.max(D_PANEL_MIN, x + 24)) + 'px';
   const width = Math.max(detailView.clientWidth, x);
   const shift = Math.max(0, (width - x) / 2);                       // Centre the ruler and pieces when the panel is wider than they are
   for (const column of columns) column.x += shift;
@@ -1428,7 +1533,7 @@ function damageSitesAt(clientX, clientY) {
   const column = linear.find((c) => px >= c.x && px <= c.x + D_WIDTH) || linear.find((c) => px >= c.x - 4 * D_K - 4 && px <= c.x + D_WIDTH + 4 * D_K + 4);
   if (!column) return [];
   const sites = column.piece.damages
-    .map(([mbp, dsb, ssbs]) => ({ mbp, dsb, ssbs, distance: Math.abs((mbp - dTop) / dMbpPerPx - py) }))
+    .map(([mbp, dsb, ssbs, bases]) => ({ mbp, dsb, ssbs, bases, distance: Math.abs((mbp - dTop) / dMbpPerPx - py) }))
     .filter((site) => site.distance <= 4)
     .sort((a, b) => a.distance - b.distance || a.mbp - b.mbp);
   // The sites the tooltip lists, to outline while they are pointed at; the box reaches past the piece as far as a DSB line does.
@@ -1439,7 +1544,8 @@ function damageSitesAt(clientX, clientY) {
   return sites;
 }
 
-// Shows what the damage sites under the pointer are: per site its position, "Double Strand Break" when there is one and the number of SSBs.
+// Shows what the damage sites under the pointer are: per site its position, "Double Strand Break" when there is one, the number of SSBs
+// and the number of base damages.
 // Sites closer together than the screen can separate are listed together. Alters the tooltip only.
 function showDamageTip(clientX, clientY) {
   const sites = damageSitesAt(clientX, clientY);
@@ -1451,6 +1557,7 @@ function showDamageTip(clientX, clientY) {
     addElement(group, 'div', Math.round(site.mbp * 1e6).toLocaleString('en-US') + ' bp', 'site');
     if (site.dsb) addElement(group, 'div', 'Double Strand Break');
     if (site.ssbs > 0) addElement(group, 'div', 'Single Strand Breaks = ' + site.ssbs);
+    if (site.bases > 0) addElement(group, 'div', 'Base Damages = ' + site.bases);
   }
   if (sites.length > 6) addElement(detailTip, 'div', `and ${sites.length - 6} more`, 'more');
   detailTip.hidden = false;
@@ -1496,6 +1603,7 @@ function formatSpan(startMbp, endMbp) {
 // Tooltip lines for a stretch of a piece: the chromosome its bases came from (a white gap belongs to the material around it) and their
 // original span, with the first line bold. Null when the stretch has no known origin.
 function stretchTip(segs, index) {
+  if (index >= 0 && segs[index][12] > 0) return ['Inserted bases', `${segs[index][12]} bp`];   // An indel's inserted stretch (openInsertions())
   if (index < 0 || segs[index][8] < 0) return null;
   let name = segs[index][10];
   for (let k = index - 1; !name && k >= 0; k--) if (!segs[k][3]) name = segs[k][10];
@@ -1611,11 +1719,22 @@ rangeBox.addEventListener('submit', (e) => {
   detailShowRange(start, Math.min(end, len));                       // Redraws, which also re-places the box for its new message
 });
 
-// Keyboard in the zoomed view: Esc closes, + and - zoom, 0 shows the whole homolog. Typing in the region box is left to the box (Esc
-// still closes the view).
+// Opens the zoomed view of the slot step places after (1) or before (-1) the open one, at "whole homolog", wrapping around: Previous on the
+// first slot opens the last one (X or Y, or the last piece drawn after them), Next on the last opens the first.
+function detailStep(step) {
+  const count = karyograms[current].detailSlots.length;
+  if (!dSlot || count < 2) return;
+  hideDamageTip();
+  openDetail(((dSlotIndex + step) % count + count) % count);
+}
+
+// Keyboard in the zoomed view: Esc closes, + and - zoom, 0 shows the whole homolog, Left and Right arrows go to the previous and next
+// homolog. Typing in the region box is left to the box (Esc still closes the view).
 function detailKey(e) {
   if (e.key !== 'Escape' && rangeBox.contains(e.target)) return;
   if (e.key === 'Escape') closeDetail();
+  else if (e.key === 'ArrowLeft' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); detailStep(-1); }
+  else if (e.key === 'ArrowRight' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); detailStep(1); }
   else if (e.ctrlKey || e.metaKey || e.altKey) return;
   else if (e.key === '+' || e.key === '=') detailZoomAt(2);
   else if (e.key === '-' || e.key === '_') detailZoomAt(0.5);
@@ -1675,6 +1794,8 @@ document.getElementById('detailIn').onclick = () => detailZoomAt(2);
 document.getElementById('detailOut').onclick = () => detailZoomAt(0.5);
 document.getElementById('detailWhole').onclick = detailWhole;
 document.getElementById('detailClose').onclick = closeDetail;
+document.getElementById('detailPrev').onclick = () => detailStep(-1);
+document.getElementById('detailNext').onclick = () => detailStep(1);
 window.addEventListener('resize', () => { if (dSlot) detailRender(); });
 
 // ------------------------------------------------------------

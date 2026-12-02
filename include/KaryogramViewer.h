@@ -43,14 +43,15 @@ struct KaryogramDetailMarker                    // A feature too small to see at
     double positionMbp;                         // Along the piece as drawn.
     std::string text;                           // Shown next to the pointer, e.g. "Indel: 47 bp deleted".
     double deletedMbp = 0.0;                    // Bases deleted right below the position, drawn as a white gap.
-    bool inserted = false;                      // Bases inserted at the position, drawn as a line across the piece.
+    double insertedMbp = 0.0;                   // Bases inserted at the position; the zoomed view makes room for them there and draws them as a blue band.
 };
 
-struct KaryogramDetailDamage                    // One SDD damage site with a DSB or SSBs, for the zoomed homolog view (hovering shows its breaks).
+struct KaryogramDetailDamage                    // One SDD damage site, for the zoomed homolog view (hovering shows its breaks and base damages).
 {
     double positionMbp;                         // Along the chromatid, from the p-arm end.
     bool doubleStrandBreak = false;             // Drawn as a black line.
     int singleStrandBreaks = 0;                 // Drawn as a white line that gets longer with the count.
+    int baseDamages = 0;                        // Drawn as a black dot with a white rim (zoomed view only, never on the karyogram).
 };
 
 struct KaryogramDetailPiece                     // One shape drawn in a homolog's slot (SDR: the chromosome, an excised piece, an ecDNA or ring circle; SDD: a chromatid).

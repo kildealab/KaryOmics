@@ -12,6 +12,90 @@
 namespace karyoke 
 {
 
+// Traces the outline of a chromosome bar: rounded (or flat) ends and a notch 7 px tall and 2 px deep on both sides at every centromere.
+// A notch always stays inside the bar, and a rounded end never reaches into a notch: when a centromere sits closer to an end than that
+// end's curve is tall (a short p arm, e.g. on chromosome Y or the acrocentric chromosomes, or any bar drawn at the 30 px minimum height),
+// the end is drawn as a flatter half-ellipse that stops at the notch, keeping its full width. Otherwise the ends are the usual half circles.
+// Alters the current cairo path only.
+void traceChromosomeOutline(cairo_t* cr, double x, double y, double width, double height, bool roundTop, bool roundBottom,
+                            const std::vector<double>& pinchCentersY)
+{
+    const double notchHalfHeight = 3.5;					// Half of the notch's height
+    const double notchDepth = 2.0;					// How far each side moves in at the centromere
+    const double capRadius = width / 2.0;
+
+    std::vector<double> pinches;
+    for (double centerY : pinchCentersY)				// Keep every notch inside the bar
+    {
+        const double low = y + std::min(notchHalfHeight, height / 2.0), high = y + height - std::min(notchHalfHeight, height / 2.0);
+        pinches.push_back(std::clamp(centerY, low, high));
+    }
+    std::sort(pinches.begin(), pinches.end());
+
+    // Height of each rounded end: a half circle, unless the nearest notch (or, with none, the middle of the bar) is closer to that end.
+    double topCap = roundTop ? capRadius : 0.0;
+    double bottomCap = roundBottom ? capRadius : 0.0;
+    if (!pinches.empty())
+    {
+        topCap = std::min(topCap, std::max(0.0, pinches.front() - notchHalfHeight - y));
+        bottomCap = std::min(bottomCap, std::max(0.0, y + height - pinches.back() - notchHalfHeight));
+    }
+    else if (topCap + bottomCap > height)
+    {
+        topCap = roundTop ? (roundBottom ? height / 2.0 : height) : 0.0;
+        bottomCap = roundBottom ? height - topCap : 0.0;
+    }
+
+    // One rounded end: a half-ellipse capRadius wide and capHeight tall, from angle "from" to "to" (half circle when capHeight == capRadius).
+    const auto capArc = [&](double centerY, double capHeight, double from, double to)
+    {
+        cairo_save(cr);
+        cairo_translate(cr, x + capRadius, centerY);
+        cairo_scale(cr, 1.0, capHeight / capRadius);
+        cairo_arc(cr, 0.0, 0.0, capRadius, from, to);
+        cairo_restore(cr);
+    };
+
+    cairo_new_path(cr);
+
+    if (topCap > 0.25)
+    {
+        capArc(y + topCap, topCap, M_PI, 2 * M_PI);
+    }
+    else
+    {
+        cairo_move_to(cr, x, y);
+        cairo_line_to(cr, x + width, y);
+    }
+
+    for (double centerY : pinches)						// Right side, top to bottom
+    {
+        cairo_line_to(cr, x + width, centerY - notchHalfHeight);
+        cairo_line_to(cr, x + width - notchDepth, centerY);
+        cairo_line_to(cr, x + width, centerY + notchHalfHeight);
+    }
+
+    if (bottomCap > 0.25)
+    {
+        cairo_line_to(cr, x + width, y + height - bottomCap);
+        capArc(y + height - bottomCap, bottomCap, 0, M_PI);
+    }
+    else
+    {
+        cairo_line_to(cr, x + width, y + height);
+        cairo_line_to(cr, x, y + height);
+    }
+
+    for (auto it = pinches.rbegin(); it != pinches.rend(); ++it)		// Left side, bottom to top
+    {
+        cairo_line_to(cr, x, *it + notchHalfHeight);
+        cairo_line_to(cr, x + notchDepth, *it);
+        cairo_line_to(cr, x, *it - notchHalfHeight);
+    }
+
+    cairo_close_path(cr);
+}
+
 ChromosomeLayout Karyogram::determineChromosomeLayout(
     const std::vector<double>& chromosomeSizes)							// Access chromosome sizes to determine how they were passed by the user, adjacent-homologs, split-homologs, non-homologous.
 {

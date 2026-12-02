@@ -832,13 +832,15 @@ bool Karyogram::renderSDDkaryogram(                                           //
 
         piece.segments.push_back(segment);
 
-        // Sites with a DSB or SSBs on this chromatid; sites with base damage only are left out, as on the karyogram.
+        // Damage sites on this chromatid: breaks (DSB, SSBs) and base damages. The karyogram draws only the breaks; the zoomed view also
+        // marks base damages, so sites holding base damage only are kept too.
         for (const Exposure& exposure : exposures)
         {
             for (const auto& damage : exposure.damages)
             {
                 if (damage.chromosomeID.chromosomeNumber != geometry.chromosomeNumber || damage.chromosomeID.chromatidNumber != geometry.chromatidNumber
-                    || (damage.damageType.presenceOfDoubleStrandBreaks != 1 && damage.damageType.numSingleBackboneBreaks <= 0))
+                    || (damage.damageType.presenceOfDoubleStrandBreaks != 1 && damage.damageType.numSingleBackboneBreaks <= 0
+                        && damage.damageType.numBaseDamages <= 0))
                 {
                     continue;
                 }
@@ -851,6 +853,7 @@ bool Karyogram::renderSDDkaryogram(                                           //
                 site.positionMbp = std::clamp(getDamageFraction(location, sizeMbp), 0.0, 1.0) * sizeMbp;
                 site.doubleStrandBreak = damage.damageType.presenceOfDoubleStrandBreaks == 1;
                 site.singleStrandBreaks = std::max(0, damage.damageType.numSingleBackboneBreaks);
+                site.baseDamages = std::max(0, damage.damageType.numBaseDamages);
                 piece.damages.push_back(site);
             }
         }
@@ -923,103 +926,11 @@ void Karyogram::drawChromosome(
     // --------------------------------------
     // Centromere position and dimensions
     // --------------------------------------
-    const double capRadius = width / 2.0;
     const double centromereCenter = (centromereStart + centromereEnd) / 2.0;
     const double centromereY = y + (height * centromereCenter);
-    const double constrictionHeight = 7.0;
-    const double constrictionAmount = 2.0;
-    const double constrictionTop = centromereY - constrictionHeight / 2.0;
-    const double constrictionBottom = centromereY + constrictionHeight / 2.0;
 
-    cairo_new_path(cr);
-
-    // ---------------------------------------
-    // Top Cap
-    // ---------------------------------------
-    cairo_arc(
-        cr,
-        x + capRadius,
-        y + capRadius,
-        capRadius,
-        M_PI,
-        2 * M_PI
-    );
-
-
-    // -----------------------------------------
-    // Right side approaching centromere
-    // -----------------------------------------
-
-    cairo_line_to(
-        cr,
-        x + width,
-        constrictionTop
-    );
-
-    // Gradually move inward
-    cairo_line_to(
-        cr,
-        x + width - constrictionAmount,
-        centromereY
-    );
-
-    // Gradually move outward
-    cairo_line_to(
-        cr,
-        x + width,
-        constrictionBottom
-    );
-
-
-    // -----------------------------------------
-    // Right side below centromere
-    // -----------------------------------------
-
-    cairo_line_to(
-        cr,
-        x + width,
-        y + height - capRadius
-    );
-
-    // -----------------------------------------
-    // Bottom cap
-    // -----------------------------------------
-
-    cairo_arc(
-        cr,
-        x + capRadius,
-        y + height - capRadius,
-        capRadius,
-        0,
-        M_PI
-    );
-
-    // -----------------------------------------
-    // Left side approaching centromere
-    // -----------------------------------------
-
-    cairo_line_to(
-        cr,
-        x,
-        constrictionBottom
-    );
-
-    // Gradually move inward
-    cairo_line_to(
-        cr,
-        x + constrictionAmount,
-        centromereY
-    );
-
-    // Gradually move outward
-    cairo_line_to(
-        cr,
-        x,
-        constrictionTop
-    );
-
-    // Close chromosome
-    cairo_close_path(cr);
+    // Outline with rounded ends and the centromere notch; a short arm keeps its shape (see traceChromosomeOutline()).
+    traceChromosomeOutline(cr, x, y, width, height, true, true, { centromereY });
 
     // Fill
     cairo_set_source_rgb(

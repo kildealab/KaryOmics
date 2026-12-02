@@ -1165,7 +1165,6 @@ void Karyogram::drawPaintedFragment(			// Function to draw the individual fragme
     const double minSegmentPixels = 3.0;
     const std::vector<PaintedSegment> segments = applyMinimumSegmentHeight(inputSegments, height, minSegmentPixels);
 
-    const double capRadius = width / 2.0;
 
 
 
@@ -1196,61 +1195,17 @@ void Karyogram::drawPaintedFragment(			// Function to draw the individual fragme
         return a.centromereTopY < b.centromereTopY;
     });
 
-    // Draw constriction of the chromosome near the centromere center.
-    const double constrictionHeight = 7.0;
-    const double constrictionAmount = 2.0;
+    // Trace the outer capsule outline with a constriction notch at each centromere position along the multiple fragments making up a mutated
+    // chromosome (traceChromosomeOutline() keeps short arms from being distorted by the rounded ends).
+    std::vector<double> centromereCentersY;
+    for (const CentromereSpan& span : centromereSpans)
+    {
+        centromereCentersY.push_back((span.centromereTopY + span.centromereBottomY) / 2.0);
+    }
 
-
-    // Trace the outer capsule outline with a constriction notch at each centromere position along the multiple fragments making up a mutated chromosome
     const auto traceCapsulePath = [&]()
     {
-        cairo_new_path(cr);
-
-        if (roundTopCap)
-        {
-            cairo_arc(cr, x + capRadius, y + capRadius, capRadius, M_PI, 2 * M_PI);
-        }
-        else
-        {
-            cairo_move_to(cr, x, y);
-            cairo_line_to(cr, x + width, y);
-        }
-
-        for (const CentromereSpan& span : centromereSpans)
-        {
-            const double centromereY = (span.centromereTopY + span.centromereBottomY) / 2.0;
-            const double constrictionTop = centromereY - constrictionHeight / 2.0;
-            const double constrictionBottom = centromereY + constrictionHeight / 2.0;
-
-            cairo_line_to(cr, x + width, constrictionTop);
-            cairo_line_to(cr, x + width - constrictionAmount, centromereY);
-            cairo_line_to(cr, x + width, constrictionBottom);
-        }
-
-        const double bottomRightY = roundBottomCap ? (y + height - capRadius) : (y + height);
-        cairo_line_to(cr, x + width, bottomRightY);
-
-        if (roundBottomCap)
-        {
-            cairo_arc(cr, x + capRadius, y + height - capRadius, capRadius, 0, M_PI);
-        }
-        else
-        {
-            cairo_line_to(cr, x, y + height);
-        }
-
-        for (auto it = centromereSpans.rbegin(); it != centromereSpans.rend(); ++it)
-        {
-            const double centromereY = (it->centromereTopY + it->centromereBottomY) / 2.0;
-            const double constrictionTop = centromereY - constrictionHeight / 2.0;
-            const double constrictionBottom = centromereY + constrictionHeight / 2.0;
-
-            cairo_line_to(cr, x, constrictionBottom);
-            cairo_line_to(cr, x + constrictionAmount, centromereY);
-            cairo_line_to(cr, x, constrictionTop);
-        }
-
-        cairo_close_path(cr);
+        traceChromosomeOutline(cr, x, y, width, height, roundTopCap, roundBottomCap, centromereCentersY);
     };
 
 
@@ -4317,7 +4272,7 @@ namespace
                 marker.positionMbp = positionMbp;
                 marker.text = text;
                 marker.deletedMbp = indel.deletedBases / 1000000.0;	// The joined piece still spans the deleted bases, right below the site
-                marker.inserted = indel.insertedBases > 0;
+                marker.insertedMbp = indel.insertedBases / 1000000.0;	// Not part of the piece: the zoomed view opens room for them at the site
                 piece.markers.push_back(marker);
                 break;							// One marker per indel, even where two segments touch at its site
             }

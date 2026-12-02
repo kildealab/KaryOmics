@@ -76,6 +76,11 @@ struct CytobandPosition                         // One GRCh38 cytoband, for the 
 
 extern const std::vector<CytobandPosition> humanCytobands;     // GRCh38 cytobands of chromosomes 1-22, X and Y, from the p-arm end (KaryogramLayout.cpp)
 
+// Traces (does not stroke or fill) the outline of a karyogram chromosome bar: a capsule width x height at x, y with a centromere notch on
+// both sides at each height in pinchCentersY, ends rounded or flat. Defined in KaryogramLayout.cpp.
+void traceChromosomeOutline(cairo_t* cr, double x, double y, double width, double height, bool roundTop, bool roundBottom,
+                            const std::vector<double>& pinchCentersY);
+
 
 
 
