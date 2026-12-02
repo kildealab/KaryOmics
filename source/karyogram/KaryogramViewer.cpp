@@ -149,9 +149,20 @@ namespace
         return js + (chromosome.empty() ? "}" : "\"}");
     }
 
-    // True when any homolog of the karyograms carries chromosome lengths for cytobands (karyograms drawn as a human genome).
+    // Switch for the cytoband strips of the zoomed homolog view. While false, no band table is written into the viewer, so the zoomed
+    // view (on screen and in its PNG/SVG downloads) is laid out and drawn exactly as without cytobands; the drawing code is kept and
+    // comes back by setting this to true.
+    constexpr bool showCytobands = false;
+
+    // True when cytobands are switched on and any homolog of the karyograms carries chromosome lengths for them (karyograms drawn as a
+    // human genome).
     bool anyCytobands(const std::vector<KaryogramImage>& images)
     {
+        if (!showCytobands)
+        {
+            return false;
+        }
+
         for (const KaryogramImage& image : images)
             for (const KaryogramDetailSlot& slot : image.detailSlots)
                 for (const KaryogramDetailPiece& piece : slot.pieces)
@@ -354,9 +365,19 @@ button, select { font-size: 14px; padding: 4px 10px; cursor: pointer; }
 #detailTitle { font-size: 15px; font-weight: bold; }
 #detailCell, #detailScale { color: #555; font-size: 13px; }
 #detailScale { min-width: 120px; text-align: right; font-variant-numeric: tabular-nums; }
-#detailView { flex: 1; min-height: 0; overflow-x: auto; overflow-y: hidden; cursor: grab; user-select: none; touch-action: none; }
+#detailView { position: relative; flex: 1; min-height: 0; overflow-x: auto; overflow-y: hidden; cursor: grab; user-select: none; touch-action: none; }
 #detailView.dragging { cursor: grabbing; }
 #detailSvg { display: block; }
+#detailRange { position: absolute; box-sizing: border-box; padding: 8px 12px; background: #fff; border: 1px solid #999; border-radius: 4px; font: 12px sans-serif; color: #333; cursor: default; user-select: text; }
+#detailRange[hidden] { display: none; }
+#detailRange .head { font-weight: bold; margin-bottom: 6px; }
+#detailRange .row { display: flex; gap: 6px; align-items: center; }
+#detailRange input { flex: 1; min-width: 0; font: 12px sans-serif; padding: 4px 6px; border: 1px solid #bbb; border-radius: 4px; font-variant-numeric: tabular-nums; }
+#detailRange input.bad { border-color: #c0392b; }
+#detailRange button { font-size: 12px; padding: 4px 10px; }
+#detailRange .msg { margin-top: 6px; color: #666; font-size: 11px; }
+#detailRange .msg:empty { display: none; }
+#detailRange .msg.bad { color: #c0392b; }
 #detailSvg text { font-family: sans-serif; font-size: 12px; fill: #333; }
 #detailSvg .tick { font-size: 11px; fill: #555; font-variant-numeric: tabular-nums; }
 #detailSvg .caption { font-size: 12px; fill: #555; }
@@ -420,7 +441,10 @@ button, select { font-size: 14px; padding: 4px 10px; cursor: pointer; }
 <span id="detailScale"></span>
 <div class="group"><select id="detailFormat" title="File format for the zoomed view download"><option value="png">PNG</option><option value="svg">SVG</option></select><button id="detailDownload" title="Download the zoomed view as shown">Download</button></div>
 <button id="detailClose" title="Back to the karyogram (Esc)">Close &times;</button></div>
-<div id="detailView"><svg id="detailSvg" xmlns="http://www.w3.org/2000/svg"></svg></div>
+<div id="detailView"><svg id="detailSvg" xmlns="http://www.w3.org/2000/svg"></svg>
+<form id="detailRange" hidden autocomplete="off" title="Positions along the ruler in bp, e.g. 40,000,000"><div class="head">Go to region (bp):</div>
+<div class="row"><input id="rangeStart" inputmode="numeric" placeholder="Start" aria-label="Start position in bp"><span>&ndash;</span><input id="rangeEnd" inputmode="numeric" placeholder="End" aria-label="End position in bp"><button type="submit">Go</button></div>
+<div class="msg" id="rangeMsg"></div></form></div>
 <div id="detailHint"></div>
 </div><div id="detailTip" hidden></div></div>
 <div id="hint">Click a chromosome for a zoomed view &middot; click a chromosome label for its summary &middot; scroll or pinch to zoom at the cursor &middot; drag to pan &middot; double-click to zoom in &middot; keys: + &minus; 0 (fit) 1 (100%)</div>
@@ -714,6 +738,9 @@ function openDetail(slotIndex) {
     + (sdd ? 'point at (or tap) a damage site for its breaks · the ruler gives the position from the p-arm end'
            : 'point at any stretch of a chromosome for the chromosome it came from and its span · click a blue pointer to zoom to that indel · ecDNA and rings are drawn as circles sized by their length, not to the ruler scale (point at them too) · the ruler gives the position along each piece, from its top end');
   detail.hidden = false;
+  rangeStart.value = rangeEnd.value = '';                            // A new homolog starts with an empty region box
+  rangeStart.classList.remove('bad'); rangeEnd.classList.remove('bad');
+  rangeMsg.textContent = ''; rangeMsg.classList.remove('bad');
   detailWhole();
 }
 
@@ -919,9 +946,10 @@ function formatRange(startMbp, endMbp) {
 // Formats a length for the scale readout and labels, e.g. "1.4 Mbp", "12 kbp", "47 bp".
 function formatLength(mbp) {
   const bp = mbp * 1e6;
-  if (bp >= 1e6) return (bp / 1e6).toPrecision(3).replace(/\.?0+$/, '') + ' Mbp';
-  if (bp >= 1e3) return (bp / 1e3).toPrecision(3).replace(/\.?0+$/, '') + ' kbp';
-  return (bp >= 10 ? Math.round(bp) : bp.toPrecision(2).replace(/\.?0+$/, '')) + ' bp';
+  const trim = (text) => text.includes('.') ? text.replace(/\.?0+$/, '') : text;   // Drop trailing decimal zeros only: "390" stays "390"
+  if (bp >= 1e6) return trim((bp / 1e6).toPrecision(3)) + ' Mbp';
+  if (bp >= 1e3) return trim((bp / 1e3).toPrecision(3)) + ' kbp';
+  return (bp >= 10 ? Math.round(bp) : trim(bp.toPrecision(2))) + ' bp';
 }
 
 // Outline of a piece between screen y top and bottom: rounded or flat ends (an end off screen is flat) and the centromere pinch on both sides.
@@ -1191,13 +1219,15 @@ const D_LEGEND_WIDTH = 240;                 // Width of the symbol legend left o
 // Draws the karyogram's symbol legend as a column in the zoomed view, fixed while zooming: for SDR chromosome, centromere, reversed segment,
 // moved segment and ecDNA (as on the karyogram); for SDD chromosome, double-strand break, single-strand break and centromere. Symbols use the open homolog's colour
 // and are drawn as in the zoomed view. Alters the SVG only.
-function drawDetailLegend(svg, x, y) {
-  const sdd = dSlot.pieces.some((p) => p.damages.length);
+function legendItems() {
+  return dSlot.pieces.some((p) => p.damages.length) ? ['Chromosome', 'Double-Strand Break', 'Single-Strand Break', 'Centromere']
+                                                   : ['Chromosome', 'Centromere', 'Reversed Segment', 'Moved Segment', 'ecDNA'];
+}
+function drawDetailLegend(svg, x, y, row = D_LEGEND_ROW) {
   const firstSeg = dSlot.pieces.flatMap((p) => p.segs).find((s) => !s[3]);
   const color = firstSeg ? firstSeg[2] : '#e69545';
-  const row = 46, symbolX = x + 14, textX = x + 52;
-  const items = sdd ? ['Chromosome', 'Double-Strand Break', 'Single-Strand Break', 'Centromere']
-                    : ['Chromosome', 'Centromere', 'Reversed Segment', 'Moved Segment', 'ecDNA'];
+  const symbolX = x + 14, textX = x + 52;
+  const items = legendItems();
   const g = svgElement(svg, 'g', {});
   svgElement(g, 'rect', { x, y, width: D_LEGEND_WIDTH, height: 34 + row * items.length, fill: '#ffffff', stroke: '#999', rx: 4 });
   svgElement(g, 'text', { x: x + 12, y: y + 22, 'font-weight': 'bold' }, 'Symbols:');
@@ -1232,6 +1262,19 @@ function drawDetailLegend(svg, x, y) {
   return y + 34 + row * items.length;
 }
 
+// Rows of the symbol legend: D_LEGEND_ROW px each, squeezed down to D_LEGEND_ROW_MIN (the tallest symbol plus a little room) when the
+// window is too short for the legend, the summary box and the region box one under the other.
+const D_LEGEND_ROW = 46, D_LEGEND_ROW_MIN = 38, D_LEFT_GAP = 14;
+
+// Height of the summary box drawDetailSummary() draws for the open homolog (0 when it draws none), so the left column can be fitted to
+// the window before it is drawn.
+function summaryHeight() {
+  const counts = slotCounts(dSlot);
+  if (!counts) return 0;
+  const rows = counts.length ? counts.length : 1, notes = karyograms[current].popupNote ? 2 : 0;
+  return 46 + 20 * (rows - 1) + (notes ? 26 + 14 * (notes - 1) : 0) + 14;
+}
+
 // Counts of the open homolog, as its chromosome label's popup gives them: the popup section of that homolog (or the only section of a
 // chromosome without homologs). Returns null for slots no label describes, e.g. a piece made of several chromosomes.
 function slotCounts(slot) {
@@ -1247,7 +1290,7 @@ function slotCounts(slot) {
 // right, or the "none detected" text; SDR adds the note that events involving several chromosomes count on each. Alters the SVG only.
 function drawDetailSummary(svg, x, y) {
   const counts = slotCounts(dSlot);
-  if (!counts) return;
+  if (!counts) return y;
   const sdd = dSlot.pieces.some((p) => p.damages.length);
   const note = karyograms[current].popupNote ? ['Events involving several', 'chromosomes count on each.'] : [];
   const rows = counts.length ? counts.length : 1, lastRowY = y + 46 + 20 * (rows - 1), noteY = lastRowY + 26;
@@ -1261,6 +1304,7 @@ function drawDetailSummary(svg, x, y) {
     svgElement(g, 'text', { x: x + D_LEGEND_WIDTH - 12, y: y + 46 + 20 * i, 'text-anchor': 'end', class: 'tick' }, String(count));
   });
   note.forEach((line, i) => svgElement(g, 'text', { x: x + 12, y: noteY + 14 * i, class: 'tick' }, line));
+  return y + height;
 }
 
 // Outline of a small rounded chromosome w px wide between y top and bottom, with a centromere pinch halfway, for the legend.
@@ -1363,7 +1407,15 @@ function detailRender() {
     if (column.piece.circular || column.piece.caption === 'Excised piece') continue;   // Circles carry their spans below them
     if (column.piece.caption && !column.sister) svgElement(detailSvg, 'text', { x: column.x, y: D_HEAD + 17, class: 'caption' }, column.piece.caption);
   }
-  drawDetailSummary(detailSvg, legendX + shift, drawDetailLegend(detailSvg, legendX + shift, 36 + D_HEAD) + 14);
+  // Left column: symbol legend, summary box and region box, one under the other. When the window is too short for all three, the
+  // legend's rows are squeezed (never below D_LEGEND_ROW_MIN) so the region box still fits above the bottom edge.
+  const showRange = !dSlot.pieces.every((p) => p.circular);
+  rangeBox.hidden = !showRange;
+  const legendTop = 36 + D_HEAD, rangeHeight = showRange ? rangeBox.offsetHeight + D_LEFT_GAP : 0;
+  const spare = h - 8 - legendTop - 34 - D_LEFT_GAP - summaryHeight() - rangeHeight;
+  const row = Math.max(D_LEGEND_ROW_MIN, Math.min(D_LEGEND_ROW, Math.floor(spare / legendItems().length)));
+  const summaryBottom = drawDetailSummary(detailSvg, legendX + shift, drawDetailLegend(detailSvg, legendX + shift, legendTop, row) + D_LEFT_GAP);
+  placeRangeBox(legendX + shift, summaryBottom + D_LEFT_GAP, showRange);
 
   const pxPerBase = 1 / (dMbpPerPx * 1e6);
   detailScale.textContent = pxPerBase >= 1 ? `1 base = ${pxPerBase.toFixed(1)} px` : `1 px = ${formatLength(dMbpPerPx)}`;
@@ -1515,8 +1567,54 @@ function showDetailTip(clientX, clientY) {
   detailTip.style.top = Math.max(8, Math.min(clientY + 14, window.innerHeight - box.height - 8)) + 'px';
 }
 
-// Keyboard in the zoomed view: Esc closes, + and - zoom, 0 shows the whole homolog.
+// Region box of the zoomed view: an HTML form laid over the view under the summary box (so it is not part of the SVG and never appears in
+// downloads), at x, y in view pixels and as wide as the legend; hidden when the slot has no ruler (circles only). In a short window it is
+// raised so its bottom stays inside the view (over the summary box's lower edge if there is no other room). Alters the form only.
+const rangeBox = document.getElementById('detailRange'), rangeMsg = document.getElementById('rangeMsg');
+const rangeStart = document.getElementById('rangeStart'), rangeEnd = document.getElementById('rangeEnd');
+function placeRangeBox(x, y, show) {
+  rangeBox.hidden = !show;
+  Object.assign(rangeBox.style, { left: x + 'px', width: D_LEGEND_WIDTH + 'px' });
+  rangeBox.style.top = Math.max(D_STRIP, Math.min(y, detailView.clientHeight - rangeBox.offsetHeight - 8)) + 'px';
+}
+
+// Reads a position in bp typed by the user: digits with optional thousands separators (commas, spaces, underscores, apostrophes),
+// e.g. "40,000,000". Returns the position in Mbp, or NaN when it is not a whole number of bases.
+function parseBp(text) {
+  const clean = text.replace(/[\s,_']/g, '');
+  return /^\d+$/.test(clean) ? Number(clean) / 1e6 : NaN;
+}
+
+// Zooms the view so the stretch from startMbp to endMbp along the ruler fills the height between the captions and the bottom margin;
+// a stretch shorter than the closest zoom allows is centred instead. Alters the view state and redraws.
+function detailShowRange(startMbp, endMbp) {
+  const room = Math.max(40, detailView.clientHeight - D_TOP - D_BOTTOM);
+  dMbpPerPx = (endMbp - startMbp) / room;
+  detailClamp();
+  dTop = (startMbp + endMbp) / 2 - (D_TOP + room / 2) * dMbpPerPx;
+  detailRender();
+}
+
+// Enter (or Go) in the region box: checks both positions (whole bases, start before end, start on the homolog; an end past the
+// homolog's end is cut to it) and zooms to the region, or says what is wrong under the fields. Alters the view and the box's message.
+rangeBox.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const start = parseBp(rangeStart.value), end = parseBp(rangeEnd.value), len = detailLength();
+  rangeStart.classList.toggle('bad', isNaN(start));
+  rangeEnd.classList.toggle('bad', isNaN(end));
+  const fail = (text) => { rangeMsg.textContent = text; rangeMsg.classList.add('bad'); detailRender(); };   // Redraw to re-place the taller box
+  if (isNaN(start) || isNaN(end)) return fail('Type whole positions in bp, e.g. 40,000,000');
+  if (end <= start) return fail('The end must be after the start');
+  if (start >= len) return fail(`The start must be below ${Math.round(len * 1e6).toLocaleString('en-US')} bp`);
+  rangeMsg.textContent = `Showing ${Math.round(start * 1e6).toLocaleString('en-US')} – ${Math.round(Math.min(end, len) * 1e6).toLocaleString('en-US')} bp`;
+  rangeMsg.classList.remove('bad');
+  detailShowRange(start, Math.min(end, len));                       // Redraws, which also re-places the box for its new message
+});
+
+// Keyboard in the zoomed view: Esc closes, + and - zoom, 0 shows the whole homolog. Typing in the region box is left to the box (Esc
+// still closes the view).
 function detailKey(e) {
+  if (e.key !== 'Escape' && rangeBox.contains(e.target)) return;
   if (e.key === 'Escape') closeDetail();
   else if (e.ctrlKey || e.metaKey || e.altKey) return;
   else if (e.key === '+' || e.key === '=') detailZoomAt(2);
@@ -1535,7 +1633,8 @@ detailView.addEventListener('wheel', (e) => {
 const dPointers = new Map();
 let dPinch = null;
 detailView.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0) return;
+  if (e.button !== 0 || rangeBox.contains(e.target)) return;        // The region box takes its own clicks (fields, Go), no dragging
+
   detailView.setPointerCapture(e.pointerId);
   dPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   dDrag = { x: e.clientX, y: e.clientY, moved: false };
