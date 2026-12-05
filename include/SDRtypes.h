@@ -5,7 +5,7 @@
 #include <vector>
 #include <map>
 
-namespace karyoke
+namespace radikaryo
 {
 
 // Represents one fragment used to construct a new SDR strand. - Field 3
@@ -263,7 +263,7 @@ struct SDRindelEvent
     int excisedStrandID;	// Record holding the deleted bases when the file lists them (same as a long deletion's excised record), -1 when there is none
 };
 
-} // namespace karyoke
+} // namespace radikaryo
 
 
 

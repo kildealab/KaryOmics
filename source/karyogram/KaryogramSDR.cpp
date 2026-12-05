@@ -14,7 +14,7 @@
 
 
 
-namespace karyoke
+namespace radikaryo
 {
 
 // Gap between a chromosome and a column of circular pieces (rings, ecDNA) beside it. Wider than the 6 px stackGap between linear pieces,
@@ -4642,4 +4642,4 @@ void Karyogram::recordDetailCircle(const SDRdataRecord& record, double centerX, 
     detailSlots[currentDetailSlot].pieces.push_back(std::move(piece));
 }
 
-} // namespace karyoke
+} // namespace radikaryo

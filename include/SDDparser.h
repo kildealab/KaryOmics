@@ -12,7 +12,7 @@
 
 #include "SDDtypes.h"
 
-namespace karyoke
+namespace radikaryo
 {
 
 class SDDparser
@@ -49,6 +49,6 @@ private:
 
 };
 
-} // namespace karyoke
+} // namespace radikaryo
 
 #endif

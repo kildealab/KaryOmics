@@ -2,7 +2,7 @@
 objects/
 
 # Ignore the compiled C++ executable
-karyoke
+radikaryo
 
 # Ignore all test folders and files
 test*
@@ -12,7 +12,7 @@ test*
 SDDdata/
 
 # Ignore for now
-libKaryoKE.a
+libRadiKaryo.a
 
 # Ignore figures for AQPMC symposium
 aqpmc*

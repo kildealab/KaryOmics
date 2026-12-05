@@ -14,7 +14,7 @@
 #include "SDRtypes.h"
 
 
-namespace karyoke
+namespace radikaryo
 {
 
 // -------------------------------------------------- //
@@ -4910,7 +4910,7 @@ inline std::size_t countComplexGenomicRearrangements(const SDRsubHeader& rawSubH
     return detectComplexGenomicRearrangements(subHeader, numOriginalStrands).size() + unexplainedStrands.size();
 }
 
-} // namespace karyoke
+} // namespace radikaryo
 
 
 

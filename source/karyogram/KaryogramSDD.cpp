@@ -12,7 +12,7 @@
 
 
 
-namespace karyoke
+namespace radikaryo
 {
 
 // Bookkeeping struct, remembers each drawn chromosome's pixel
@@ -1207,4 +1207,4 @@ void Karyogram::drawSingleStrandBreakMarker(						// Function to draw white line
 
 
 
-} // namespace karyoke
+} // namespace radikaryo

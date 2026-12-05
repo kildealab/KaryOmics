@@ -1,14 +1,10 @@
-# KaryoKE v1.4 - <ins>Karyo</ins>grams for <ins>K</ins>aryotype <ins>E</ins>rrors
-<p align = "center">
-<img src="images/logo/KaryoKE_logo.svg" alt="KaryoKE logo" width="500">
-</p>
-
+# RadiKaryo v1.5 - <ins>R</ins>adiation-<ins>A</ins>ffected <ins>D</ins>NA <ins>I</ins>llustrated with <ins>Karyo</ins>grams
 
 Writing a C++ toolkit capable of parsing the Standard for DNA Damage<sup><a id="cite-1" href="#ref-1">[1]</a></sup> (SDD) file header and data fields,
 the Standard for DNA Repair<sup><a id="cite-2" href="#ref-2">[2]</a></sup> (SDR) header and data fields, and drawing the cairo-based karyogram visualizations
 of the associated damages and mutations. 
 
-**KaryoKE v1.4 is compatible with SDD version 1.0 and SDR version 2.2.**
+**RadiKaryo v1.5 is compatible with SDD version 1.0 and SDR version 2.2.**
 
 This package is now capable of summarizing the SDD header fields and data fields into a single summary file. It can also optionally plot a 
 karyogram of the double-strand break and single-strand break locations onto the chromosomes the user passes in the SDD file header. 
@@ -35,8 +31,8 @@ A web browser is needed to view karyograms in the web viewer (no extra libraries
 ## Building
 
 ```
-make        # builds the karyoke CLI executable (and, as part of that, the library)
-make lib    # builds only the static library, libKaryoKE.a
+make        # builds the radikaryo CLI executable (and, as part of that, the library)
+make lib    # builds only the static library, libRadiKaryo.a
 make clean  # removes build artifacts
 ```
 
@@ -44,21 +40,21 @@ make clean  # removes build artifacts
 
 
 ## HOW TO USE AS A COMMAND-LINE EXECUTABLE PROGRAM:
-1. To compile the KaryoKE program, navigate to the directory where the Makefile is stored: 'cd /path/to/KaryoKEdirectory/'.
+1. To compile the RadiKaryo program, navigate to the directory where the Makefile is stored: 'cd /path/to/RadiKaryoDirectory/'.
 
 2. Ensure g++ is installed on your computer by checking "g++ --version". The terminal should return the version number and license.
 
 3. Ensure you have installed the libcairo2-dev library for plotting the associated Karyogram to the SDD file.
 
-4. Simply type 'make' into your terminal to compile the program 'karyoke'. No warnings or errors should appear. 
+4. Simply type 'make' into your terminal to compile the program 'radikaryo'. No warnings or errors should appear. 
 
-5. To run KaryoKE and generate a summary of either the SDD or SDR file, type in the command line 
+5. To run RadiKaryo and generate a summary of either the SDD or SDR file, type in the command line 
 
 ```
-./karyoke --sdd <SDD file> [-kh|-ko [--save-png] [--save-svg] [--save-zip]] [<output directory>]
-./karyoke --sdr <SDR file> [-kh|-ko [--save-png] [--save-svg] [--save-zip]] [<output directory>]
-./karyoke --help
-./karyoke --version
+./radikaryo --sdd <SDD file> [-kh|-ko [--save-png] [--save-svg] [--save-zip]] [<output directory>]
+./radikaryo --sdr <SDR file> [-kh|-ko [--save-png] [--save-svg] [--save-zip]] [<output directory>]
+./radikaryo --help
+./radikaryo --version
 ```
 
 The order of the arguments matters, and is always:
@@ -70,8 +66,8 @@ The order of the arguments matters, and is always:
 | 3 | `--save-png`, `--save-svg`, `--save-zip` | Optional, only after `-kh`/`-ko`. Save the karyograms as files instead of opening the web viewer (see below). They can be combined, in any order among themselves. |
 | 4 | `<output directory>` | Optional, always the last argument. Folder for all outputs (summary file, karyograms, web viewer), created if it does not exist. Default: the folder of the input file. It must not be an existing file. |
 
-`-h`/`--help` (show the usage help) and `-v`/`--version` (show the KaryoKE version) are used on their own,
-e.g. `./karyoke --version`.
+`-h`/`--help` (show the usage help) and `-v`/`--version` (show the RadiKaryo version) are used on their own,
+e.g. `./radikaryo --version`.
 
 `-kh` and `-ko` are always written as one option: `-k -h` and `-k -o` are not accepted, so `-h` always means help.
 Arguments in the wrong order stop with an `ERROR:` line saying where they go, for example `--save-png must come before the output directory`.
@@ -80,28 +76,28 @@ Mistyped or old-style options (`-sdr`, `--karyogram human`, `-k`, a file name wi
 Examples:
 
 ```
-./karyoke --sdd exampleSDD.txt
-./karyoke --sdd exampleSDD.txt -kh
-./karyoke --sdr exampleSDR.txt
-./karyoke --sdr exampleSDR.txt -kh
-./karyoke --sdr exampleSDR.txt -ko
-./karyoke --sdr exampleSDR.txt -kh --save-png
-./karyoke --sdr exampleSDR.txt -kh --save-svg
-./karyoke --sdr exampleSDR.txt -kh --save-png --save-svg
-./karyoke --sdr exampleSDR.txt -kh --save-zip
-./karyoke --sdr exampleSDR.txt -kh --save-zip --save-svg
-./karyoke --sdr exampleSDR.txt -kh --save-png results/
-./karyoke --sdr exampleSDR.txt -ko results/
-./karyoke --sdd exampleSDD.txt results/
+./radikaryo --sdd exampleSDD.txt
+./radikaryo --sdd exampleSDD.txt -kh
+./radikaryo --sdr exampleSDR.txt
+./radikaryo --sdr exampleSDR.txt -kh
+./radikaryo --sdr exampleSDR.txt -ko
+./radikaryo --sdr exampleSDR.txt -kh --save-png
+./radikaryo --sdr exampleSDR.txt -kh --save-svg
+./radikaryo --sdr exampleSDR.txt -kh --save-png --save-svg
+./radikaryo --sdr exampleSDR.txt -kh --save-zip
+./radikaryo --sdr exampleSDR.txt -kh --save-zip --save-svg
+./radikaryo --sdr exampleSDR.txt -kh --save-png results/
+./radikaryo --sdr exampleSDR.txt -ko results/
+./radikaryo --sdd exampleSDD.txt results/
 ```
 
 Each run writes a `<input>_summary.txt` file to the output directory (the input file's folder unless another is given). The summary
-file starts with the KaryoKE version that produced it. If `-kh` or `-ko` is passed, one karyogram is drawn per exposure/cell found in the file:
+file starts with the RadiKaryo version that produced it. If `-kh` or `-ko` is passed, one karyogram is drawn per exposure/cell found in the file:
 
 **By default**, all karyograms are placed in a single self-contained HTML file, `<input>_karyograms_<human|other>.html`, written to a
   `temp` folder in the output directory (created if it does not exist yet) and opened in your default web browser. The full path of the HTML
   file is always printed, so it can be reopened later. Rerunning on the same input replaces the file. The top of the viewer shows the
-  KaryoKE version on the left and the input file name in the middle. In the viewer you can:
+  RadiKaryo version on the left and the input file name in the middle. In the viewer you can:
   - switch between cells with Previous/Next or the cell list,
   - zoom with the mouse wheel, trackpad pinch, double-click, the −/+/Fit/100% buttons, or the keys `+`, `-`, `0` (fit) and `1` (100%),
     and drag to pan. Karyograms are shown as vector images (SVG), so they stay sharp at any zoom level,
@@ -125,12 +121,12 @@ file starts with the KaryoKE version that produced it. If `-kh` or `-ko` is pass
 **On machines without a screen** (over SSH, on HPC clusters, or in containers), no browser is opened. The HTML file is still written to the `temp`
   folder in the output directory, so you can copy it to your own computer (e.g. with `scp`) and open it there, or rerun with `--save-png`, `--save-svg` or `--save-zip`.
 
-**Terminal output.** While running, KaryoKE prints its version, which file it is processing, a progress line per cell (updated in place in an
+**Terminal output.** While running, RadiKaryo prints its version, which file it is processing, a progress line per cell (updated in place in an
   interactive terminal, one line per cell when the output is redirected to a file), where the summary and karyograms were written, and a
   final status line. For example:
 
 ```
-KaryoKE v1.4
+RadiKaryo v1.5
 SDR file processing: exampleSDR.txt...
 Processing cell X/'TOTAL' (Cell ID Y)...
 Summary written to: "exampleSDR_summary.txt"
@@ -290,32 +286,32 @@ Note: the multi-foreign-fragment ecDNA are depicted pie-chart style, to represen
 
 ---
 
-## USING KaryoKE AS A LIBRARY
+## USING RadiKaryo AS A LIBRARY
 
-Everything the library exposes lives in the `karyoke` namespace. Include the single umbrella header to get all three public classes (and the web viewer
+Everything the library exposes lives in the `radikaryo` namespace. Include the single umbrella header to get all three public classes (and the web viewer
 functions) at once:
 
 ```cpp
-#include <KaryoKElibrary.h>
+#include <RadiKaryoLibrary.h>
 ```
 
-Link against `libKaryoKE.a` and `cairo` (my_program is the name of the file that will include and run the KaryoKE library - libKaryoKE.a):
+Link against `libRadiKaryo.a` and `cairo` (my_program is the name of the file that will include and run the RadiKaryo library - libRadiKaryo.a):
 
 ```
-g++ -std=c++17 -I/path/to/KaryoKE/include -o my_program my_program.cpp \
-    /path/to/KaryoKE/libKaryoKE.a -lcairo
+g++ -std=c++17 -I/path/to/RadiKaryo/include -o my_program my_program.cpp \
+    /path/to/RadiKaryo/libRadiKaryo.a -lcairo
 ```
 
-### Parsing an SDD file — `karyoke::SDDparser`
+### Parsing an SDD file — `radikaryo::SDDparser`
 
 ```cpp
-#include <KaryoKElibrary.h>
+#include <RadiKaryoLibrary.h>
 #include <fstream>
 #include <iostream>
 
 int main()
 {
-    karyoke::SDDparser parser;
+    radikaryo::SDDparser parser;
 
     if (!parser.load("exampleSDD.txt"))
     {
@@ -323,8 +319,8 @@ int main()
         return 1;
     }
 
-    const karyoke::Header& header = parser.getHeader();
-    const std::vector<karyoke::Exposure>& exposures = parser.getExposures();
+    const radikaryo::Header& header = parser.getHeader();
+    const std::vector<radikaryo::Exposure>& exposures = parser.getExposures();
 
     std::cout << "SDD version: " << header.sdd_version << "\n";
     std::cout << "Exposures found: " << exposures.size() << "\n";
@@ -347,15 +343,15 @@ int main()
 | `void printSummary(std::ostream& out) const` | Writes a human-readable summary of the header and every exposure's damage to any output stream. |
 | `std::map<int, ChromosomeDamageSummary> summarizeChromosomeDamage(const Exposure& exposure) const` | Base damages, single-strand breaks and double-strand breaks per chromosome number for one exposure (the same totals as the summary file). |
 
-### Parsing an SDR file — `karyoke::SDRparser`
+### Parsing an SDR file — `radikaryo::SDRparser`
 
 ```cpp
-#include <KaryoKElibrary.h>
+#include <RadiKaryoLibrary.h>
 #include <iostream>
 
 int main()
 {
-    karyoke::SDRparser parser;
+    radikaryo::SDRparser parser;
 
     if (!parser.parseFile("exampleSDR.txt"))
     {
@@ -363,8 +359,8 @@ int main()
         return 1;
     }
 
-    const karyoke::SDRmasterHeader& masterHeader = parser.getMasterHeader();
-    const std::vector<karyoke::SDRsubHeader>& subHeaders = parser.getSubHeaders();
+    const radikaryo::SDRmasterHeader& masterHeader = parser.getMasterHeader();
+    const std::vector<radikaryo::SDRsubHeader>& subHeaders = parser.getSubHeaders();
 
     std::cout << "SDR version: " << masterHeader.sdrVersion << "\n";
     std::cout << "Cells parsed: " << subHeaders.size() << "\n";
@@ -385,22 +381,22 @@ int main()
 | `const std::vector<SDRsubHeader>& getSubHeaders() const` | One `SDRsubHeader` per cell, each holding that cell's data records. |
 | `bool writeSummary(const std::string& outputFilename) const` | Writes a text summary of every detected mutation type per cell, plus the per-chromosome breakdown, to the given file. |
 
-### Drawing a karyogram — `karyoke::Karyogram`
+### Drawing a karyogram — `radikaryo::Karyogram`
 
 One `Karyogram` instance can draw both SDD-style damage karyograms and SDR-style rearrangement karyograms.
 
 **From SDD data:**
 
 ```cpp
-karyoke::Karyogram karyogram;
-karyoke::SDDparser parser;
+radikaryo::Karyogram karyogram;
+radikaryo::SDDparser parser;
 parser.load("exampleSDD.txt");
 
-const karyoke::Header& header = parser.getHeader();
+const radikaryo::Header& header = parser.getHeader();
 
-for (const karyoke::Exposure& exposure : parser.getExposures())
+for (const radikaryo::Exposure& exposure : parser.getExposures())
 {
-    std::vector<karyoke::Exposure> singleExposure = {exposure};
+    std::vector<radikaryo::Exposure> singleExposure = {exposure};
 
     karyogram.generateSDDkaryogram(
         header.chromosome_sizes,
@@ -417,11 +413,11 @@ for (const karyoke::Exposure& exposure : parser.getExposures())
 **From SDR data:**
 
 ```cpp
-karyoke::Karyogram karyogram;
-karyoke::SDRparser parser;
+radikaryo::Karyogram karyogram;
+radikaryo::SDRparser parser;
 parser.parseFile("exampleSDR.txt");
 
-for (const karyoke::SDRsubHeader& subHeader : parser.getSubHeaders())
+for (const radikaryo::SDRsubHeader& subHeader : parser.getSubHeaders())
 {
     karyogram.generateSDRkaryogram(
         parser.getMasterHeader(),
@@ -432,12 +428,12 @@ for (const karyoke::SDRsubHeader& subHeader : parser.getSubHeaders())
 }
 ```
 
-**Choosing PNG or SVG:** every drawing function takes an optional last argument, `karyoke::KaryogramFormat::PNG` (the default)
-or `karyoke::KaryogramFormat::SVG`. SVG is a vector image that stays sharp at any zoom level.
+**Choosing PNG or SVG:** every drawing function takes an optional last argument, `radikaryo::KaryogramFormat::PNG` (the default)
+or `radikaryo::KaryogramFormat::SVG`. SVG is a vector image that stays sharp at any zoom level.
 
 ```cpp
 karyogram.generateSDRkaryogram(parser.getMasterHeader(), subHeader, /*humanGenome=*/true,
-                               "cell0_karyogram.svg", karyoke::KaryogramFormat::SVG);
+                               "cell0_karyogram.svg", radikaryo::KaryogramFormat::SVG);
 ```
 
 **Keeping the image in memory instead of writing a file:** both functions have an overload that takes a `std::vector<unsigned char>&`
@@ -446,7 +442,7 @@ in place of the output filename and fills it with the encoded image (PNG by defa
 ```cpp
 std::vector<unsigned char> pngBytes, svgBytes;
 karyogram.generateSDRkaryogram(parser.getMasterHeader(), subHeader, /*humanGenome=*/true, pngBytes);
-karyogram.generateSDRkaryogram(parser.getMasterHeader(), subHeader, /*humanGenome=*/true, svgBytes, karyoke::KaryogramFormat::SVG);
+karyogram.generateSDRkaryogram(parser.getMasterHeader(), subHeader, /*humanGenome=*/true, svgBytes, radikaryo::KaryogramFormat::SVG);
 ```
 
 
@@ -461,35 +457,35 @@ karyogram.generateSDRkaryogram(parser.getMasterHeader(), subHeader, /*humanGenom
 | `const std::vector<KaryogramLabelRegion>& getLabelRegions() const` | Where each chromosome label was drawn in the last karyogram (box in image pixels, plus the chromosome/strand IDs of homolog 1 and 2). Used for the viewer's clickable labels. |
 
 `humanGenome = true` draws real human centromere positions; `false` uses a generic centromere at the midpoint of each chromosome.
-`format` is `karyoke::KaryogramFormat::PNG` (default) or `karyoke::KaryogramFormat::SVG`.
+`format` is `radikaryo::KaryogramFormat::PNG` (default) or `radikaryo::KaryogramFormat::SVG`.
 
 
-### Library version — `KaryoKEversion.h`
+### Library version — `RadiKaryoVersion.h`
 
-`KARYOKE_VERSION` and `karyoke::KARYOKE_VERSION_TEXT` hold the version. It is included by
-`KaryoKElibrary.h`, and is the one place to change when releasing a new version: the CLI, the summary files and the web viewer all read it.
+`RADIKARYO_VERSION` and `radikaryo::RADIKARYO_VERSION_TEXT` hold the version. It is included by
+`RadiKaryoLibrary.h`, and is the one place to change when releasing a new version: the CLI, the summary files and the web viewer all read it.
 
 
 ### Showing karyograms in the web viewer — `KaryogramViewer.h`
 
-Collect in-memory karyograms into `karyoke::KaryogramImage` entries, write them into one self-contained HTML file, and open it.
+Collect in-memory karyograms into `radikaryo::KaryogramImage` entries, write them into one self-contained HTML file, and open it.
 The viewer shows `svgBytes` (sharp when zoomed) and offers both formats for download; either one can be left empty, and the viewer
 then only uses the format it has:
 
 ```cpp
-karyoke::Karyogram karyogram;
-karyoke::SDRparser parser;
+radikaryo::Karyogram karyogram;
+radikaryo::SDRparser parser;
 parser.parseFile("exampleSDR.txt");
 
-std::vector<karyoke::KaryogramImage> images;
+std::vector<radikaryo::KaryogramImage> images;
 
-for (const karyoke::SDRsubHeader& subHeader : parser.getSubHeaders())
+for (const radikaryo::SDRsubHeader& subHeader : parser.getSubHeaders())
 {
-    karyoke::KaryogramImage image;
+    radikaryo::KaryogramImage image;
     image.label = "Cell " + std::to_string(subHeader.cellID);                        // Shown in the viewer's cell list
     image.filename = "cell" + std::to_string(subHeader.cellID) + "_karyogram.png";   // Name used by the viewer's downloads (.svg for SVG)
 
-    if (karyogram.generateSDRkaryogram(parser.getMasterHeader(), subHeader, /*humanGenome=*/true, image.svgBytes, karyoke::KaryogramFormat::SVG)
+    if (karyogram.generateSDRkaryogram(parser.getMasterHeader(), subHeader, /*humanGenome=*/true, image.svgBytes, radikaryo::KaryogramFormat::SVG)
         && karyogram.generateSDRkaryogram(parser.getMasterHeader(), subHeader, /*humanGenome=*/true, image.pngBytes))
     {
         images.push_back(image);
@@ -497,12 +493,12 @@ for (const karyoke::SDRsubHeader& subHeader : parser.getSubHeaders())
 }
 
 // Optional: make the chromosome labels clickable. Inside the loop above, after drawing, add per-homolog mutation counts with
-// image.hotspots, built from karyogram.getLabelRegions() and karyoke::countMutationsPerOriginalStrand(subHeader, parser.getMasterHeader())
+// image.hotspots, built from karyogram.getLabelRegions() and radikaryo::countMutationsPerOriginalStrand(subHeader, parser.getMasterHeader())
 // (see buildLabelHotspots in source/main.cpp). image.popupNote and image.popupEmptyText set the popup's footnote and "nothing found" text.
 
-if (karyoke::writeKaryogramViewer(images, "exampleSDR.txt", "exampleSDR_karyograms.html"))
+if (radikaryo::writeKaryogramViewer(images, "exampleSDR.txt", "exampleSDR_karyograms.html"))
 {
-    karyoke::openInBrowser("exampleSDR_karyograms.html");
+    radikaryo::openInBrowser("exampleSDR_karyograms.html");
 }
 ```
 
@@ -524,11 +520,6 @@ if (karyoke::writeKaryogramViewer(images, "exampleSDR.txt", "exampleSDR_karyogra
 [3] <span id="ref-3"></span>https://github.com/sjmcmahon/Medras-MC.git
 
 [4] <span id="ref-4"></span>Youk, J., Kwon, H. W., Lim, J., Kim, E., Kim, T., Kim, R., Park, S., Yi, K., Nam, C. H., Jeon, S., An, Y., Choi, J., Na, H., Lee, E. S., Cho, Y., Min, D. W., Kim, H., Kang, Y. R., Choi, S. H., Bae, M. J., … Ju, Y. S. (2024). Quantitative and qualitative mutational impact of ionizing radiation on normal cells. Cell genomics, 4(2), 100499. https://doi.org/10.1016/j.xgen.2024.100499
-
-
-## LICENSE & TRADEMARKS
-- Source Code: Licensed under the GNU General Public License v3.0.
-- Logo & Program Name: Copyright (c) 2026 Samy Boutros. All rights reserved. The names Karyograms for Karyotype Errors (KaryoKE) and the associated logo image file in images/logo are excluded from the GPLv3 license and may not be reused, modified, or redistributed without explicit written permission. 
 
 
 ## APPENDIX

@@ -6,7 +6,7 @@
 
 
 
-namespace karyoke
+namespace radikaryo
 {
 
 // Function to generate colors for each chromosome by sampling the color hues
@@ -24,9 +24,7 @@ RGB Karyogram::generateChromosomeColor(
     double hue = std::fmod(chromosomeNumber * goldenRatio, 1.0);
 */
 
-    const double hueOffset = 0; 		// 0 = red start, 0.78 = purple start
-
-    const double hue = std::fmod(static_cast<double>(chromosomeNumber) / static_cast<double>(totalChromosomes) + hueOffset, 1.0);		// Generate N different equally spaced colors for N chromosomes.
+    const double hue = static_cast<double>(chromosomeNumber) / static_cast<double>(totalChromosomes);		// Generate N different equally spaced colors for N chromosomes.
 
     const double saturation = 0.70;
     const double value = 0.90;
@@ -173,4 +171,4 @@ bool Karyogram::isSecondHomologStrand(int oldStrandID, const SDRmasterHeader& ma
     return oldStrandID % 2 == 0;						// ADJACENT_HOMOLOGS: 1,3,5... first copy, 2,4,6... second copy
 }
 
-} // namespace karyoke
+} // namespace radikaryo

@@ -15,26 +15,26 @@
 #include <unistd.h>                                             // isatty, fileno
 #endif
 
-#include "KaryoKEversion.h"
+#include "RadiKaryoVersion.h"
 #include "SDDparser.h"
 #include "SDRparser.h"
 #include "Karyogram.h"
 #include "KaryogramViewer.h"
 #include "SDRutilities.h"
 
-using namespace karyoke;
+using namespace radikaryo;
 
 namespace
 {
     void printUsage()
     {
         std::cout
-            << KARYOKE_VERSION_TEXT << "\n\n"
+            << RADIKARYO_VERSION_TEXT << "\n\n"
             << "Usage:\n"
-            << "  ./karyoke --sdd <SDD file> [-kh|-ko [--save-png] [--save-svg] [--save-zip]] [<output directory>]\n"
-            << "  ./karyoke --sdr <SDR file> [-kh|-ko [--save-png] [--save-svg] [--save-zip]] [<output directory>]\n"
-            << "  ./karyoke --help\n"
-            << "  ./karyoke --version\n\n"
+            << "  ./radikaryo --sdd <SDD file> [-kh|-ko [--save-png] [--save-svg] [--save-zip]] [<output directory>]\n"
+            << "  ./radikaryo --sdr <SDR file> [-kh|-ko [--save-png] [--save-svg] [--save-zip]] [<output directory>]\n"
+            << "  ./radikaryo --help\n"
+            << "  ./radikaryo --version\n\n"
             << "The arguments must be given in this order:\n"
             << "  1. --sdd <file>   Input is an SDD file (DNA damage), or\n"
             << "     --sdr <file>   Input is an SDR file (mutations)\n"
@@ -51,17 +51,17 @@ namespace
             << "                    Optional, always the last argument. Default: the folder of the input file.\n\n"
             << "Help:\n"
             << "  -h, --help        Show this help\n"
-            << "  -v, --version     Show the KaryoKE version\n\n"
+            << "  -v, --version     Show the RadiKaryo version\n\n"
             << "Examples:\n"
-            << "  ./karyoke --sdd exampleSDD.txt\n"
-            << "  ./karyoke --sdd exampleSDD.txt -kh\n"
-            << "  ./karyoke --sdr exampleSDR.txt\n"
-            << "  ./karyoke --sdr exampleSDR.txt -ko\n"
-            << "  ./karyoke --sdr exampleSDR.txt -kh --save-png\n"
-            << "  ./karyoke --sdr exampleSDR.txt -kh --save-png --save-svg\n"
-            << "  ./karyoke --sdr exampleSDR.txt -kh --save-zip\n"
-            << "  ./karyoke --sdr exampleSDR.txt -kh --save-png results/\n"
-            << "  ./karyoke --sdd exampleSDD.txt results/\n";
+            << "  ./radikaryo --sdd exampleSDD.txt\n"
+            << "  ./radikaryo --sdd exampleSDD.txt -kh\n"
+            << "  ./radikaryo --sdr exampleSDR.txt\n"
+            << "  ./radikaryo --sdr exampleSDR.txt -ko\n"
+            << "  ./radikaryo --sdr exampleSDR.txt -kh --save-png\n"
+            << "  ./radikaryo --sdr exampleSDR.txt -kh --save-png --save-svg\n"
+            << "  ./radikaryo --sdr exampleSDR.txt -kh --save-zip\n"
+            << "  ./radikaryo --sdr exampleSDR.txt -kh --save-png results/\n"
+            << "  ./radikaryo --sdd exampleSDD.txt results/\n";
     }
 
     // Everything the user asked for on the command line.
@@ -84,7 +84,7 @@ namespace
         return arg == "--save-png" || arg == "--save-svg" || arg == "--save-zip";
     }
 
-    // Prints why an option that KaryoKE knows was found in the wrong place (or is from an earlier version), e.g.
+    // Prints why an option that RadiKaryo knows was found in the wrong place (or is from an earlier version), e.g.
     // "--save-png must come right after -kh or -ko". Anything else is reported as an unknown option.
     void reportMisplacedOption(const std::string& arg, const CommandLine& commandLine, bool afterOutputDirectory)
     {
@@ -92,7 +92,7 @@ namespace
 
         if (arg == "-h" || arg == "--help" || arg == "-v" || arg == "--version")
         {
-            std::cerr << "ERROR: " << arg << " is used on its own: ./karyoke " << arg << "\n";
+            std::cerr << "ERROR: " << arg << " is used on its own: ./radikaryo " << arg << "\n";
         }
         else if (arg == "--sdd" || arg == "--sdr")
         {
@@ -133,9 +133,9 @@ namespace
     }
 
     // Reads the command line into commandLine. The order is fixed:
-    //   ./karyoke --sdd|--sdr <input file> [-kh|-ko [--save-png] [--save-svg] [--save-zip]] [<output directory>]
-    //   ./karyoke -h|--help
-    //   ./karyoke -v|--version
+    //   ./radikaryo --sdd|--sdr <input file> [-kh|-ko [--save-png] [--save-svg] [--save-zip]] [<output directory>]
+    //   ./radikaryo -h|--help
+    //   ./radikaryo -v|--version
     // -kh/-ko write karyograms (human or other genome; always one option, so -h stays free for help). The --save options may only follow
     // -kh/-ko, in any order among themselves. The output directory, if given, is always the last argument.
     // The word after --sdd/--sdr is always taken as the file name, so "-" stays available for reading the data from the terminal later.
@@ -150,7 +150,7 @@ namespace
         {
             if (argc > 2)
             {
-                std::cerr << "ERROR: " << first << " is used on its own: ./karyoke " << first << "\n";
+                std::cerr << "ERROR: " << first << " is used on its own: ./radikaryo " << first << "\n";
                 return false;
             }
 
@@ -617,10 +617,10 @@ int main(int argc, char* argv[]) 					// Command line, in this order: --sdd <fil
 
     if(argc < 2)							// Must have at least the input type and file.
     {
-	std::cerr << "Usage: ./karyoke --sdd <SDD file> [-kh|-ko [--save-png] [--save-svg] [--save-zip]] [<output directory>]\n"
-		   << "       ./karyoke --sdr <SDR file> [-kh|-ko [--save-png] [--save-svg] [--save-zip]] [<output directory>]\n"
-		   << "       ./karyoke --help\n"
-		   << "       ./karyoke --version\n";
+	std::cerr << "Usage: ./radikaryo --sdd <SDD file> [-kh|-ko [--save-png] [--save-svg] [--save-zip]] [<output directory>]\n"
+		   << "       ./radikaryo --sdr <SDR file> [-kh|-ko [--save-png] [--save-svg] [--save-zip]] [<output directory>]\n"
+		   << "       ./radikaryo --help\n"
+		   << "       ./radikaryo --version\n";
 	return 1;
     }
 
@@ -628,7 +628,7 @@ int main(int argc, char* argv[]) 					// Command line, in this order: --sdd <fil
 
     if (!parseCommandLine(argc, argv, commandLine))
     {
-        std::cerr << "Run ./karyoke --help for usage.\n";
+        std::cerr << "Run ./radikaryo --help for usage.\n";
         return 1;
     }
 
@@ -640,11 +640,11 @@ int main(int argc, char* argv[]) 					// Command line, in this order: --sdd <fil
 
     if (commandLine.showVersion)
     {
-        std::cout << KARYOKE_VERSION_TEXT << "\n";
+        std::cout << RADIKARYO_VERSION_TEXT << "\n";
         return 0;
     }
 
-    std::cout << KARYOKE_VERSION_TEXT << "\n";				// First line of every run, so logs show which version produced the outputs
+    std::cout << RADIKARYO_VERSION_TEXT << "\n";				// First line of every run, so logs show which version produced the outputs
 
     const std::string filename = commandLine.filename;
     const bool drawKaryogram = commandLine.drawKaryogram;

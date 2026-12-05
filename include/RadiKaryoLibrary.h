@@ -1,7 +1,7 @@
-#ifndef KARYOKE_LIBRARY_H
-#define KARYOKE_LIBRARY_H
+#ifndef RADIKARYO_LIBRARY_H
+#define RADIKARYO_LIBRARY_H
 
-#include "KaryoKEversion.h"
+#include "RadiKaryoVersion.h"
 #include "SDDparser.h"
 #include "SDDtypes.h"
 #include "SDDutilities.h"

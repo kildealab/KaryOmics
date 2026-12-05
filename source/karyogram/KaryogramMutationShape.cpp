@@ -10,7 +10,7 @@
 
 
 
-namespace karyoke
+namespace radikaryo
 {
 
 // ------------------------------------------------------- //
@@ -971,4 +971,4 @@ bool Karyogram::analyzeHomeStrandGapShape(const std::vector<const SDRdataRecord*
 
 
 
-} // namespace karyoke
+} // namespace radikaryo

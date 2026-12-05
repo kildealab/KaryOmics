@@ -13,7 +13,7 @@
 #include "SDRtypes.h"
 #include "KaryogramViewer.h"
 
-namespace karyoke
+namespace radikaryo
 {
 
 struct RGB                                      // Use to define chromosome colors using Red, Green, and Blue codes.
@@ -288,7 +288,7 @@ private:
 
 };
 
-} //namespace karyoke
+} //namespace radikaryo
 
 
 #endif

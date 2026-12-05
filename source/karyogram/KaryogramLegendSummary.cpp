@@ -12,7 +12,7 @@
 
 
 
-namespace karyoke
+namespace radikaryo
 {
 
 
@@ -643,4 +643,4 @@ void Karyogram::drawSDRlegend(cairo_t* cr, double legendY)
 
 
 
-} // namespace karyoke
+} // namespace radikaryo

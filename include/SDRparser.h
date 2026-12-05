@@ -7,7 +7,7 @@
 
 #include "SDRtypes.h"
 
-namespace karyoke
+namespace radikaryo
 {
 
 class SDRparser
@@ -60,5 +60,5 @@ private:
 
 };
 
-} //namespace karyoke
+} //namespace radikaryo
 #endif

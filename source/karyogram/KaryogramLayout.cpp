@@ -9,7 +9,7 @@
 
 
 
-namespace karyoke 
+namespace radikaryo 
 {
 
 // Traces the outline of a chromosome bar: rounded (or flat) ends and a notch 7 px tall and 2 px deep on both sides at every centromere.
@@ -1429,4 +1429,4 @@ bool Karyogram::writeKaryogramImage(							// Finish the karyogram image: to a f
 }
 
 
-} // namespace karyoke
+} // namespace radikaryo
